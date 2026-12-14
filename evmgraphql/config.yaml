@@ -38,3 +38,35 @@ data:
     grpc:
       port: 3060
       address: 0.0.0.0
+
+    http:
+      port: 8080
+      https:
+        port: 8443
+
+    license:
+      configDirs:
+        - tenants
+      poll: 1m
+      # servers:
+      #   - address: license.eyevip.io:443
+      #     token: <ev-license token with access to the served tenants>
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: evm-tenants
+data:
+  eyevip.json: |
+    {
+      "modules": {},
+      "custommodules": {},
+      "auth_providers": [
+        {
+          "id": "local",
+          "name": "eyevip",
+          "default": true,
+          "evm": {}
+        }
+      ]
+    }

@@ -10,6 +10,12 @@ spec:
     - name: grpc
       port: 3060
       targetPort: 3060
-    - name: metric
+    - name: http
       port: 8080
       targetPort: 8080
+    - name: https
+      port: 8443
+      targetPort: 8443
+    # - name: metrics
+    #   port: 9800
+    #   targetPort: 9800

@@ -20,6 +20,7 @@ spec:
             - --config
             - /etc/evm-graphql/config.yaml
             - grpc
+            - http
           resources:
             requests:
               memory: "64Mi"
@@ -30,8 +31,12 @@ spec:
           ports:
             - name: grpc
               containerPort: 3060
-            - name: metric
+            - name: http
               containerPort: 8080
+            - name: https
+              containerPort: 8443
+            # - name: metrics
+            #   containerPort: 9800
           readinessProbe:
             grpc:
               port: 3060
@@ -43,7 +48,12 @@ spec:
           volumeMounts:
             - name: graphql-config
               mountPath: /etc/evm-graphql
+            # - name: tenants
+            #   mountPath: /etc/evm-graphql/tenants
       volumes:
         - name: graphql-config
           configMap:
             name: evm-graphql
+        # - name: graphql-config
+        #   configMap:
+        #     name: evm-graphql
