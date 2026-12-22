@@ -33,7 +33,7 @@ data:
 
     metrics:
       enabled: true
-      port: 8080
+      port: 9800
 
     grpc:
       port: 3060
@@ -43,10 +43,14 @@ data:
       port: 8080
       https:
         port: 8443
+      php:
+        host: phpfpm:9000
+        # in the eyevip image, so static files are served without a shared volume
+        root: /var/eyevip/public_html
 
     license:
       configDirs:
-        - tenants
+        - /etc/evm-graphql/tenants
       poll: 1m
       # servers:
       #   - address: license.eyevip.io:443
@@ -57,10 +61,23 @@ kind: ConfigMap
 metadata:
   name: evm-tenants
 data:
+  # the file name is the tenant ID (EVM_TENANT of PHP-FPM)
   eyevip.json: |
     {
       "modules": {},
       "custommodules": {},
+      "constants": {
+        "_serverURL": { "env": "SERVER_URL" },
+        "_hostname": { "env": "DB_HOST" },
+        "_dbport": { "env": "DB_PORT", "default": 3306 },
+        "_dbname": { "env": "DB_NAME" },
+        "_dbuser": { "env": "DB_USER" },
+        "_dbpass": { "env": "DB_PASSWORD" },
+        "_encryptionKey": { "env": "ENCRYPTION_KEY" }
+      },
+      "variables": {
+        "efMysqlOptions": { "env": "DB_OPTIONS" }
+      },
       "auth_providers": [
         {
           "id": "local",

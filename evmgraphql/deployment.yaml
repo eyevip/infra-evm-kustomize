@@ -19,8 +19,12 @@ spec:
             - /usr/bin/evm-graphql
             - --config
             - /etc/evm-graphql/config.yaml
+            - svc
             - grpc
             - http
+          # The tenant file takes its constants from the env: give it the same
+          # DB_*, SERVER_URL and ENCRYPTION_KEY as PHP-FPM.
+          envFrom: []
           resources:
             requests:
               memory: "64Mi"
@@ -48,12 +52,21 @@ spec:
           volumeMounts:
             - name: graphql-config
               mountPath: /etc/evm-graphql
-            # - name: tenants
-            #   mountPath: /etc/evm-graphql/tenants
+            # uploads, served as static files; the docroot itself is in the image
+            - mountPath: /var/eyevip/public_html/images
+              name: eyevip-data
+              subPath: data/images
       volumes:
+        # first, like in phpfpm: overlays replace volumes/0 with the shared PVC
+        - name: eyevip-data
+          emptyDir: {}
         - name: graphql-config
-          configMap:
-            name: evm-graphql
-        # - name: graphql-config
-        #   configMap:
-        #     name: evm-graphql
+          projected:
+            sources:
+              - configMap:
+                  name: evm-graphql
+              - configMap:
+                  name: evm-tenants
+                  items:
+                    - key: eyevip.json
+                      path: tenants/eyevip.json

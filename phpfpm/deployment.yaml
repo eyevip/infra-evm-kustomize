@@ -20,6 +20,31 @@ spec:
               "-c",
               'until mariadb-admin ping -h"${DB_HOST}" -P ${DB_PORT} --silent; do echo waiting for ${DB_HOST}...; sleep 3; done',
             ]
+        # include/credentials.json of the system client; skipped without EVM_TENANT.
+        # Needs the env of evm-graphql (DB_*, SERVER_URL, ENCRYPTION_KEY).
+        - name: credentials
+          image: reg.eyevip.io/eyevip/eyevip:latest
+          command:
+            - /bin/sh
+            - "-ec"
+            - |
+              [ -n "$EVM_TENANT" ] || exit 0
+              file=/eyevip-data/data/credentials/credentials.json
+              if [ ! -f "$file" ]; then
+                mkdir -p "${file%/*}"
+                evm-graphql secret create --tenant "$EVM_TENANT" --address evm-graphql:3060 > /credentials/new.json
+                evm-graphql --config /etc/evm-graphql/config.yaml secret add --file /credentials/new.json
+                cp /credentials/new.json "$file"
+              fi
+              cp "$file" /credentials/credentials.json
+          volumeMounts:
+            - mountPath: /etc/evm-graphql
+              name: graphql-config
+              readOnly: true
+            - mountPath: /eyevip-data
+              name: eyevip-data
+            - mountPath: /credentials
+              name: credentials
       containers:
         - name: phpfpm
           image: reg.eyevip.io/eyevip/eyevip:latest
@@ -36,6 +61,10 @@ spec:
             - mountPath: /etc/php.d/99-custom.ini
               subPath: php.ini
               name: php-fpm-conf
+              readOnly: true
+            - mountPath: /var/eyevip/include/credentials.json
+              subPath: credentials.json
+              name: credentials
               readOnly: true
             - mountPath: /var/eyevip/public_html/images
               name: eyevip-data
@@ -84,6 +113,22 @@ spec:
         - name: php-fpm-conf
           configMap:
             name: php-fpm
+        # optional: not every overlay runs its own evm-graphql
+        - name: graphql-config
+          projected:
+            sources:
+              - configMap:
+                  name: evm-graphql
+                  optional: true
+              - configMap:
+                  name: evm-tenants
+                  optional: true
+                  items:
+                    - key: eyevip.json
+                      path: tenants/eyevip.json
+        - name: credentials
+          emptyDir:
+            medium: Memory
           # persistentVolumeClaim:
           #   # defaultMode: 0770
           #   claimName: eyevip
