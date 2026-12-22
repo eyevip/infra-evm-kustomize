@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: phpfpm
+  name: my-app
 spec:
   template:
     spec:
@@ -12,7 +12,7 @@ spec:
             - configMapRef:
                 name: eyevip-cfg
         # Whole eyevip configs are used for DB setup
-        - name: credentials
+        - name: update
           envFrom:
             - configMapRef:
                 name: mariadb-config

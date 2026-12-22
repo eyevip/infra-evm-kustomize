@@ -21,13 +21,25 @@ spec:
               'until mariadb-admin ping -h"${DB_HOST}" -P ${DB_PORT} --silent; do echo waiting for ${DB_HOST}...; sleep 3; done',
             ]
         # include/credentials.json of the system client; skipped without EVM_TENANT.
-        # Needs the same env as phpfpm (DB_*, EVM_TENANT, EVM_ADDRESS).
+        # Needs the env of evm-graphql (DB_*, SERVER_URL, ENCRYPTION_KEY).
         - name: credentials
           image: reg.eyevip.io/eyevip/eyevip:latest
-          command: ["php", "/opt/eyevip-init/credentials.php"]
+          command:
+            - /bin/sh
+            - "-ec"
+            - |
+              [ -n "$EVM_TENANT" ] || exit 0
+              file=/eyevip-data/data/credentials/credentials.json
+              if [ ! -f "$file" ]; then
+                mkdir -p "${file%/*}"
+                evm-graphql secret create --tenant "$EVM_TENANT" --address evm-graphql:3060 > /credentials/new.json
+                evm-graphql --config /etc/evm-graphql/config.yaml secret add --file /credentials/new.json
+                cp /credentials/new.json "$file"
+              fi
+              cp "$file" /credentials/credentials.json
           volumeMounts:
-            - mountPath: /opt/eyevip-init
-              name: credentials-script
+            - mountPath: /etc/evm-graphql
+              name: graphql-config
               readOnly: true
             - mountPath: /eyevip-data
               name: eyevip-data
@@ -101,9 +113,19 @@ spec:
         - name: php-fpm-conf
           configMap:
             name: php-fpm
-        - name: credentials-script
-          configMap:
-            name: phpfpm-credentials
+        # optional: not every overlay runs its own evm-graphql
+        - name: graphql-config
+          projected:
+            sources:
+              - configMap:
+                  name: evm-graphql
+                  optional: true
+              - configMap:
+                  name: evm-tenants
+                  optional: true
+                  items:
+                    - key: eyevip.json
+                      path: tenants/eyevip.json
         - name: credentials
           emptyDir:
             medium: Memory

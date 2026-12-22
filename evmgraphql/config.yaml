@@ -50,7 +50,7 @@ data:
 
     license:
       configDirs:
-        - /etc/evm-tenants
+        - /etc/evm-graphql/tenants
       poll: 1m
       # servers:
       #   - address: license.eyevip.io:443

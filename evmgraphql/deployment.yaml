@@ -52,8 +52,6 @@ spec:
           volumeMounts:
             - name: graphql-config
               mountPath: /etc/evm-graphql
-            - name: tenants
-              mountPath: /etc/evm-tenants
             # uploads, served as static files; the docroot itself is in the image
             - mountPath: /var/eyevip/public_html/images
               name: eyevip-data
@@ -63,8 +61,12 @@ spec:
         - name: eyevip-data
           emptyDir: {}
         - name: graphql-config
-          configMap:
-            name: evm-graphql
-        - name: tenants
-          configMap:
-            name: evm-tenants
+          projected:
+            sources:
+              - configMap:
+                  name: evm-graphql
+              - configMap:
+                  name: evm-tenants
+                  items:
+                    - key: eyevip.json
+                      path: tenants/eyevip.json

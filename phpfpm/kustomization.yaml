@@ -7,8 +7,3 @@ resources:
   - deployment.yaml
   - service.yaml
   # - monitor.yaml
-
-configMapGenerator:
-  - name: phpfpm-credentials
-    files:
-      - credentials.php

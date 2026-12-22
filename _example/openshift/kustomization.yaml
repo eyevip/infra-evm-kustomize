@@ -12,12 +12,12 @@ resources:
   - ../../evmgraphql
   # PHP-FPM config, needs some patches
   - ../../phpfpm
-  # no nginx: evm-graphql serves HTTP on port 8080, point the Route/Ingress there
+  # NGinx needs upstream patch
+  - ../../nginx
   # CronJob that sends mails and do heavy tasks
   - ../../job
 
 # Set Image name and tag
-# The image needs an evm-graphql with `svc http` (develop from 2026-12-10 on).
 images:
   - name: reg.eyevip.io/eyevip/eyevip
     newName: reg.eyevip.io/customer/eyevip
@@ -28,7 +28,7 @@ patches:
   - path: patches/env-php.yaml
     target:
       kind: Deployment
-      name: phpfpm
+      name: php-fpm
   - path: patches/env-job.yaml
     target:
       kind: CronJob
@@ -38,67 +38,17 @@ patches:
   - path: patches/volume-php.yaml
     target:
       kind: Deployment
-      name: phpfpm
+      name: php-fpm
   - path: patches/volume-job.yaml
     target:
       kind: CronJob
       name: job
-  # same volume (index 0) for the images evm-graphql serves
-  - path: patches/volume-php.yaml
-    target:
-      kind: Deployment
-      name: evm-graphql
 
-  # evm-graphql and the database setup read the same env as PHP-FPM
-  - target:
-      kind: Deployment
-      name: evm-graphql
-    patch: |-
-      - op: add
-        path: /spec/template/spec/containers/0/envFrom
-        value:
-          - configMapRef:
-              name: mariadb-config
-          - configMapRef:
-              name: eyevip-cfg
-          - secretRef:
-              name: mariadb-secret
-          - secretRef:
-              name: eyevip-secret
-  - target:
-      kind: Job
-      name: database-setup
-    patch: |-
-      - op: add
-        path: /spec/template/spec/containers/0/envFrom
-        value:
-          - configMapRef:
-              name: mariadb-config
-          - configMapRef:
-              name: eyevip-cfg
-          - secretRef:
-              name: mariadb-secret
-          - secretRef:
-              name: eyevip-secret
-  # PHP and the job need the same ENCRYPTION_KEY
-  - target:
-      kind: Deployment
-      name: phpfpm
-    patch: |-
-      - op: add
-        path: /spec/template/spec/containers/0/envFrom/-
-        value:
-          secretRef:
-            name: eyevip-secret
-  - target:
-      kind: CronJob
-      name: job
-    patch: |-
-      - op: add
-        path: /spec/jobTemplate/spec/template/spec/containers/0/envFrom/-
-        value:
-          secretRef:
-            name: eyevip-secret
+  # # If phpfpm service changed the upstream must be changed
+  # - path: patches/nginx-upstream.yaml
+  #   target:
+  #     kind: ConfigMap
+  #     name: nginx
 
   # # You might need to reference a pull secret
   # - target:
@@ -122,13 +72,9 @@ secretGenerator:
       - PASSWORD=NEW_SECURE_REDIS_PASS
     name: redis-secret
     type: Opaque
-  - literals:
+  - behavior: replace
+    literals:
       - ROOT_PASSWORD=NEW_SECURE_ROOT_PASSWORD
       - DB_PASSWORD=NEW_SECURE_USER_PASSWORD
     name: mariadb-secret
-    type: Opaque
-  - literals:
-      # generate with: openssl rand -hex 12
-      - ENCRYPTION_KEY=NEW_SECURE_ENCRYPTION_KEY
-    name: eyevip-secret
     type: Opaque
