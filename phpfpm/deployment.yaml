@@ -20,6 +20,19 @@ spec:
               "-c",
               'until mariadb-admin ping -h"${DB_HOST}" -P ${DB_PORT} --silent; do echo waiting for ${DB_HOST}...; sleep 3; done',
             ]
+        # include/credentials.json of the system client; skipped without EVM_TENANT.
+        # Needs the same env as phpfpm (DB_*, EVM_TENANT, EVM_ADDRESS).
+        - name: credentials
+          image: reg.eyevip.io/eyevip/eyevip:latest
+          command: ["php", "/opt/eyevip-init/credentials.php"]
+          volumeMounts:
+            - mountPath: /opt/eyevip-init
+              name: credentials-script
+              readOnly: true
+            - mountPath: /eyevip-data
+              name: eyevip-data
+            - mountPath: /credentials
+              name: credentials
       containers:
         - name: phpfpm
           image: reg.eyevip.io/eyevip/eyevip:latest
@@ -36,6 +49,10 @@ spec:
             - mountPath: /etc/php.d/99-custom.ini
               subPath: php.ini
               name: php-fpm-conf
+              readOnly: true
+            - mountPath: /var/eyevip/include/credentials.json
+              subPath: credentials.json
+              name: credentials
               readOnly: true
             - mountPath: /var/eyevip/public_html/images
               name: eyevip-data
@@ -84,6 +101,12 @@ spec:
         - name: php-fpm-conf
           configMap:
             name: php-fpm
+        - name: credentials-script
+          configMap:
+            name: phpfpm-credentials
+        - name: credentials
+          emptyDir:
+            medium: Memory
           # persistentVolumeClaim:
           #   # defaultMode: 0770
           #   claimName: eyevip
